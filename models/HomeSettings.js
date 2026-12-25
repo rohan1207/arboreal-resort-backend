@@ -24,6 +24,9 @@ const homeSettingsSchema = new mongoose.Schema(
 
     // Accommodation section (2 cards on homepage)
     accommodations: [accommodationSchema],
+
+    // Instagram reels section (public reel URLs, shown via Instagram embed)
+    instagramReels: [{ type: String, trim: true }],
   },
   {
     timestamps: true,

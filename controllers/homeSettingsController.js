@@ -2,6 +2,39 @@ import HomeSettings from '../models/HomeSettings.js';
 import { uploadBufferToCloudinary } from '../utils/cloudinaryUpload.js';
 import { deleteByUrl } from '../utils/cloudinaryDelete.js';
 
+const MAX_INSTAGRAM_REELS = 12;
+const INSTAGRAM_POST_REGEX = /instagram\.com\/(?:[\w.]+\/)?(reel|reels|p|tv)\/([\w-]+)/gi;
+
+// Accepts a JSON array or newline-separated string; returns canonical reel URLs
+const parseInstagramReels = (raw) => {
+  let items = [];
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      items = Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      items = raw.split(/\r?\n/);
+    }
+  }
+
+  const seen = new Set();
+  const urls = [];
+  // One item may hold several links (pasted on one line or glued together)
+  for (const item of items) {
+    for (const match of String(item || '').matchAll(INSTAGRAM_POST_REGEX)) {
+      const type = match[1].toLowerCase() === 'p' ? 'p' : 'reel';
+      const code = match[2];
+      if (seen.has(code)) continue;
+      seen.add(code);
+      urls.push(`https://www.instagram.com/${type}/${code}/`);
+      if (urls.length >= MAX_INSTAGRAM_REELS) return urls;
+    }
+  }
+  return urls;
+};
+
 // @desc    Get home settings (admin)
 // @route   GET /api/admin/home
 // @access  Private (Admin)
@@ -39,12 +72,14 @@ export const updateHomeSettings = async (req, res) => {
       accommodation2Title,
       accommodation2Description,
       accommodation2Category,
+      instagramReels,
     } = req.body;
 
     // Text fields
     if (sliderHeading !== undefined) settings.sliderHeading = sliderHeading;
     if (sliderSubheading !== undefined) settings.sliderSubheading = sliderSubheading;
     if (sliderDescription !== undefined) settings.sliderDescription = sliderDescription;
+    if (instagramReels !== undefined) settings.instagramReels = parseInstagramReels(instagramReels);
 
     // Hero video upload
     if (req.files && req.files.heroVideo && req.files.heroVideo[0]) {
